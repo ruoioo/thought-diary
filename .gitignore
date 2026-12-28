@@ -1,0 +1,29 @@
+# Flutter / Dart / Gradle build outputs
+.dart_tool/
+.packages
+build/
+android/
+ios/
+linux/
+macos/
+web/
+windows/
+test/widget_test.dart
+
+# IDE, Python cache & OS
+__pycache__/
+*.pyc
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local release downloads & keystores (never commit keys or compiled binaries)
+*.apk
+*.aab
+*.keystore
+*.jks
+*Версия/
+releases/
+dist_apks/

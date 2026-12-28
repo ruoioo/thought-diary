@@ -1,0 +1,112 @@
+name: Build & Release Thought Diary APK
+
+on:
+  push:
+    branches: [ "main" ]
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Generate Android scaffold
+        run: flutter create . --project-name thought_diary --org com.ruoioo.diary --platforms=android
+
+      - name: Configure permanent signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.DIARY_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android android/app
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "Using official repository signing secret."
+            echo "$KEYSTORE_B64" | base64 -d > android/app/debug.keystore
+          else
+            echo "No signing secret set (fork/community build) — generating temporary keystore."
+            keytool -genkeypair -v -keystore android/app/debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Thought Diary Community,O=ThoughtDiary,C=RU"
+          fi
+          cp android/app/debug.keystore ~/.android/debug.keystore
+
+      - name: Configure native Android Share bridge, manifest and launcher icon
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 android_native/configure_android.py
+
+      - name: Install dependencies & run unit tests
+        run: |
+          flutter pub get
+          flutter test
+
+      - name: Build Release APK (arm64-v8a — modern devices)
+        run: |
+          flutter build apk --release --target-platform android-arm64 --build-number=${{ github.run_number }}
+          mkdir -p dist_apks
+          cp build/app/outputs/flutter-apk/app-release.apk dist_apks/Dnevnik-arm64-release.apk
+
+      - name: Build Universal Release APK (all devices)
+        run: |
+          flutter build apk --release --build-number=${{ github.run_number }}
+          cp build/app/outputs/flutter-apk/app-release.apk dist_apks/Dnevnik-universal-release.apk
+
+      - name: Upload APK build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: thought-diary-apk
+          path: dist_apks/*.apk
+          retention-days: 14
+
+      - name: Publish GitHub Release (tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          ARM64_APK="Dnevnik-${TAG}-arm64.apk"
+          UNIV_APK="Dnevnik-${TAG}-universal.apk"
+          SHA_FILE="Dnevnik-${TAG}-checksums.sha256"
+
+          cp dist_apks/Dnevnik-arm64-release.apk "$ARM64_APK"
+          cp dist_apks/Dnevnik-universal-release.apk "$UNIV_APK"
+          sha256sum "$ARM64_APK" "$UNIV_APK" > "$SHA_FILE"
+
+          TAG_NOTES=$(git tag -l --format='%(contents)' "$TAG" | sed '/^$/N;/^\n$/D')
+          if [ -z "$TAG_NOTES" ]; then
+            TAG_NOTES="Сборка Дневника мыслей ${TAG} для Android."
+          fi
+
+          if echo "$TAG" | grep -q "-"; then
+            echo "Publishing TEST pre-release: $TAG"
+            gh release create "$TAG" "$ARM64_APK" "$UNIV_APK" "$SHA_FILE" \
+              --title "Дневник мыслей ${TAG} (Тестовая версия)" \
+              --notes "$TAG_NOTES" \
+              --prerelease
+          else
+            echo "Publishing OFFICIAL stable release: $TAG"
+            gh release create "$TAG" "$ARM64_APK" "$UNIV_APK" "$SHA_FILE" \
+              --title "Дневник мыслей ${TAG}" \
+              --notes "$TAG_NOTES" \
+              --latest
+          fi
