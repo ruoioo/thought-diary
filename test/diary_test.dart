@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:thought_diary/main.dart';
 
@@ -26,6 +27,67 @@ void main() {
     final examples = ThoughtKind.all.map(ThoughtKind.exampleText).toSet();
     expect(hints.length, equals(ThoughtKind.all.length));
     expect(examples.length, equals(ThoughtKind.all.length));
+  });
+
+  test('AppVisualConfig grades colors, supports AMOLED black, and round-trips JSON', () {
+    const cfg = AppVisualConfig(
+      inputAnimation: 'sparks',
+      animationSpeed: 1.3,
+      hapticEnabled: false,
+      hueShift: 45.0,
+      saturation: 1.2,
+      contrast: 1.1,
+      pureAmoledBlack: true,
+      glowIntensity: 1.4,
+      textScale: 1.1,
+      cardRadius: 24.0,
+    );
+
+    expect(cfg.abyssBg.toARGB32(), equals(0xFF000000));
+    final graded = cfg.gradeColor(ColorValue.cyan);
+    expect(graded.toARGB32(), isNot(equals(ColorValue.cyan.toARGB32())));
+
+    final restored = AppVisualConfig.fromJson(cfg.toJson());
+    expect(restored.inputAnimation, equals('sparks'));
+    expect(restored.pureAmoledBlack, isTrue);
+    expect(restored.hueShift, equals(45.0));
+    expect(restored.cardRadius, equals(24.0));
+    expect(restored.hapticEnabled, isFalse);
+  });
+
+  test('DiaryStore.applyJsonString strips legacy demo entries automatically', () {
+    final legacyPayload = json.encode({
+      'version': 2,
+      'atmosphereId': 'ether',
+      'hasSeenGuide': true,
+      'entries': [
+        {
+          'id': 'demo_1',
+          'date': '2026-12-20',
+          'time': '10:00',
+          'createdAt': 1,
+          'updatedAt': 1,
+          'text': 'Старый пример',
+          'kind': 'idea',
+          'isDemo': true,
+        },
+        {
+          'id': 'th_user_1',
+          'date': '2026-12-28',
+          'time': '15:00',
+          'createdAt': 2,
+          'updatedAt': 2,
+          'text': 'Настоящая запись пользователя',
+          'kind': 'thought',
+        },
+      ],
+    });
+
+    final store = DiaryStore.instance;
+    store.applyJsonString(legacyPayload, persist: false);
+    expect(store.entries.length, equals(1));
+    expect(store.entries.first.id, equals('th_user_1'));
+    expect(store.hasSeenGuide, isTrue);
   });
 
   test('ConstellationGraph respects Obsidian GraphConfig forces, orphans filter and node locking', () {
@@ -79,11 +141,9 @@ void main() {
       ),
     );
 
-    // Одинокая запись t3 без связей должна скрыться при hideOrphans = true
     expect(graph.nodeMap.containsKey('entry:t3'), isFalse);
-    expect(graph.nodes.length, equals(4)); // t1, t2 + [[Нейрограф]] + #космос
+    expect(graph.nodes.length, equals(4));
 
-    // Проверка закрепления точки на холсте
     final lockedNode = graph.nodeMap['entry:t1']!;
     final origX = lockedNode.x;
     final origY = lockedNode.y;

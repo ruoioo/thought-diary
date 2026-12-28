@@ -96,6 +96,18 @@ class CosmicAtmosphere {
       primary: ColorValue.mint,
       secondary: Color(0xFF56B4FF),
     ),
+    CosmicAtmosphere(
+      id: 'horizon',
+      name: 'Алый горизонт',
+      primary: ColorValue.rose,
+      secondary: ColorValue.amber,
+    ),
+    CosmicAtmosphere(
+      id: 'monochrome',
+      name: 'Холодный монохром',
+      primary: Color(0xFFDCE7FF),
+      secondary: Color(0xFF7E95C4),
+    ),
   ];
 
   static CosmicAtmosphere byId(String id) {
@@ -103,6 +115,129 @@ class CosmicAtmosphere {
       if (p.id == id) return p;
     }
     return presets.first;
+  }
+}
+
+/// Настройки оформления, цветокоррекции и анимаций всего приложения
+class AppVisualConfig {
+  final String inputAnimation; // 'pulse', 'sparks', 'wave', 'minimal'
+  final double animationSpeed; // 0.6 .. 1.6
+  final bool hapticEnabled;
+  final double hueShift; // -180.0 .. 180.0
+  final double saturation; // 0.40 .. 1.60
+  final double contrast; // 0.85 .. 1.35
+  final bool pureAmoledBlack;
+  final double glowIntensity; // 0.0 .. 1.80
+  final double textScale; // 0.88 .. 1.20
+  final double cardRadius; // 12.0 .. 26.0
+
+  const AppVisualConfig({
+    this.inputAnimation = 'pulse',
+    this.animationSpeed = 1.0,
+    this.hapticEnabled = true,
+    this.hueShift = 0.0,
+    this.saturation = 1.0,
+    this.contrast = 1.0,
+    this.pureAmoledBlack = false,
+    this.glowIntensity = 1.0,
+    this.textScale = 1.0,
+    this.cardRadius = 19.0,
+  });
+
+  Color get abyssBg => pureAmoledBlack ? const Color(0xFF000000) : ColorValue.abyss;
+
+  Color get deepBg => pureAmoledBlack ? const Color(0xFF050608) : ColorValue.deepSpace;
+
+  Color get nebulaBg {
+    if (pureAmoledBlack) {
+      final v = (14 * contrast).round().clamp(10, 24);
+      return Color.fromARGB(255, v, v + 2, v + 7);
+    }
+    final t = ((contrast - 1.0) * 0.45).clamp(-0.18, 0.22);
+    if (t >= 0) return Color.lerp(ColorValue.nebula, const Color(0xFF070A12), t)!;
+    return Color.lerp(ColorValue.nebula, const Color(0xFF1A2440), -t)!;
+  }
+
+  Color get glassBg {
+    if (pureAmoledBlack) {
+      final v = (18 * (2.0 - contrast * 0.7)).round().clamp(10, 28);
+      return Color.fromARGB(255, v, v + 2, v + 8);
+    }
+    final t = ((contrast - 1.0) * 0.55).clamp(-0.22, 0.28);
+    if (t >= 0) return Color.lerp(ColorValue.glass, const Color(0xFF0B101C), t)!;
+    return Color.lerp(ColorValue.glass, const Color(0xFF212E4D), -t)!;
+  }
+
+  Color gradeColor(Color base) {
+    if (hueShift.abs() < 0.5 && (saturation - 1.0).abs() < 0.01 && (contrast - 1.0).abs() < 0.01) {
+      return base;
+    }
+    final hsv = HSVColor.fromColor(base);
+    final newHue = (hsv.hue + hueShift) % 360.0;
+    final normHue = newHue < 0 ? newHue + 360.0 : newHue;
+    final newSat = (hsv.saturation * saturation).clamp(0.0, 1.0);
+    final valBoost = (contrast - 1.0) * 0.14;
+    final newVal = (hsv.value + valBoost).clamp(0.22, 1.0);
+    return HSVColor.fromAHSV(hsv.alpha, normHue, newSat, newVal).toColor();
+  }
+
+  Duration scaledDuration(int baseMs) {
+    final ms = (baseMs / animationSpeed.clamp(0.6, 1.6)).round().clamp(90, 900);
+    return Duration(milliseconds: ms);
+  }
+
+  AppVisualConfig copyWith({
+    String? inputAnimation,
+    double? animationSpeed,
+    bool? hapticEnabled,
+    double? hueShift,
+    double? saturation,
+    double? contrast,
+    bool? pureAmoledBlack,
+    double? glowIntensity,
+    double? textScale,
+    double? cardRadius,
+  }) {
+    return AppVisualConfig(
+      inputAnimation: inputAnimation ?? this.inputAnimation,
+      animationSpeed: animationSpeed ?? this.animationSpeed,
+      hapticEnabled: hapticEnabled ?? this.hapticEnabled,
+      hueShift: hueShift ?? this.hueShift,
+      saturation: saturation ?? this.saturation,
+      contrast: contrast ?? this.contrast,
+      pureAmoledBlack: pureAmoledBlack ?? this.pureAmoledBlack,
+      glowIntensity: glowIntensity ?? this.glowIntensity,
+      textScale: textScale ?? this.textScale,
+      cardRadius: cardRadius ?? this.cardRadius,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'inputAnimation': inputAnimation,
+        'animationSpeed': animationSpeed,
+        'hapticEnabled': hapticEnabled,
+        'hueShift': hueShift,
+        'saturation': saturation,
+        'contrast': contrast,
+        'pureAmoledBlack': pureAmoledBlack,
+        'glowIntensity': glowIntensity,
+        'textScale': textScale,
+        'cardRadius': cardRadius,
+      };
+
+  factory AppVisualConfig.fromJson(Map<String, dynamic> m) {
+    return AppVisualConfig(
+      inputAnimation: (m['inputAnimation'] ?? 'pulse').toString(),
+      animationSpeed: ((m['animationSpeed'] as num?)?.toDouble() ?? 1.0).clamp(0.6, 1.6),
+      hapticEnabled: (m['hapticEnabled'] as bool?) ?? true,
+      hueShift: ((m['hueShift'] as num?)?.toDouble() ?? 0.0).clamp(-180.0, 180.0),
+      saturation: ((m['saturation'] as num?)?.toDouble() ?? 1.0).clamp(0.4, 1.6),
+      contrast: ((m['contrast'] as num?)?.toDouble() ?? 1.0).clamp(0.85, 1.35),
+      pureAmoledBlack: (m['pureAmoledBlack'] as bool?) ?? false,
+      glowIntensity: ((m['glowIntensity'] as num?)?.toDouble() ?? 1.0).clamp(0.0, 1.8),
+      textScale: ((m['textScale'] as num?)?.toDouble() ?? 1.0).clamp(0.88, 1.20),
+      cardRadius: ((m['cardRadius'] as num?)?.toDouble() ?? 19.0).clamp(12.0, 26.0),
+    );
   }
 }
 
@@ -157,21 +292,21 @@ class ThoughtKind {
     }
   }
 
-  /// Короткая понятная подсказка над полем ввода
+  /// Короткая полная подсказка над полем ввода (без обрезки «...»)
   static String shortHint(String kind) {
     switch (kind) {
       case idea:
-        return 'Задумка, план или гипотеза («что хочется сделать или попробовать»)';
+        return 'Задумка или план — что хочется сделать или попробовать';
       case insight:
-        return 'Личный вывод или озарение — мысль, до которой ты дошёл сам';
+        return 'Личный вывод или озарение, к которому ты пришёл сам';
       case info:
-        return 'Полезный материал извне: ссылка, цитата, книга или факт на память';
+        return 'Внешний материал: ссылка, цитата или факт на память';
       case mood:
-        return 'Эмоции, самочувствие и уровень энергии в этот момент';
+        return 'Эмоции, самочувствие и уровень энергии сейчас';
       case summary:
-        return 'Общее резюме за весь день — закрепится отдельной карточкой сверху';
+        return 'Общее резюме дня — закрепится карточкой сверху';
       default:
-        return 'Обычная быстрая запись — всё, о чём думаешь прямо сейчас';
+        return 'Обычная быстрая запись о том, что сейчас в голове';
     }
   }
 
@@ -194,17 +329,18 @@ class ThoughtKind {
   }
 
   static Color color(String kind, CosmicAtmosphere atmosphere) {
+    final visual = DiaryStore.instance.visualConfig;
     switch (kind) {
       case idea:
-        return ColorValue.amber;
+        return visual.gradeColor(ColorValue.amber);
       case insight:
-        return ColorValue.violet;
+        return visual.gradeColor(ColorValue.violet);
       case info:
-        return ColorValue.mint;
+        return visual.gradeColor(ColorValue.mint);
       case mood:
-        return ColorValue.rose;
+        return visual.gradeColor(ColorValue.rose);
       case summary:
-        return ColorValue.aurora;
+        return visual.gradeColor(ColorValue.aurora);
       default:
         return atmosphere.primary;
     }
@@ -530,7 +666,6 @@ class ThoughtEntry {
   final String text;
   final String kind;
   final bool isPinned;
-  final bool isDemo;
   final List<String> manualLinks;
 
   ThoughtEntry({
@@ -542,7 +677,6 @@ class ThoughtEntry {
     required this.text,
     this.kind = ThoughtKind.thought,
     this.isPinned = false,
-    this.isDemo = false,
     this.manualLinks = const [],
   });
 
@@ -558,7 +692,6 @@ class ThoughtEntry {
     String? text,
     String? kind,
     bool? isPinned,
-    bool? isDemo,
     List<String>? manualLinks,
   }) {
     return ThoughtEntry(
@@ -570,7 +703,6 @@ class ThoughtEntry {
       text: text ?? this.text,
       kind: kind ?? this.kind,
       isPinned: isPinned ?? this.isPinned,
-      isDemo: isDemo ?? this.isDemo,
       manualLinks: manualLinks ?? this.manualLinks,
     );
   }
@@ -584,7 +716,6 @@ class ThoughtEntry {
         'text': text,
         'kind': kind,
         'isPinned': isPinned,
-        'isDemo': isDemo,
         'manualLinks': manualLinks,
       };
 
@@ -598,7 +729,6 @@ class ThoughtEntry {
       text: (m['text'] ?? '').toString(),
       kind: (m['kind'] ?? ThoughtKind.thought).toString(),
       isPinned: (m['isPinned'] as bool?) ?? false,
-      isDemo: (m['isDemo'] as bool?) ?? false,
       manualLinks: (m['manualLinks'] is List)
           ? (m['manualLinks'] as List).map((e) => e.toString()).toList()
           : const [],
@@ -754,10 +884,29 @@ class DiaryStore extends ChangeNotifier {
   String atmosphereId = 'ether';
   bool hasSeenGuide = false;
   GraphConfig graphConfig = const GraphConfig();
+  AppVisualConfig visualConfig = const AppVisualConfig();
   List<ThoughtEntry> entries = [];
 
-  CosmicAtmosphere get atmosphere => CosmicAtmosphere.byId(atmosphereId);
-  bool get hasDemoEntries => entries.any((e) => e.isDemo);
+  CosmicAtmosphere get rawAtmosphere => CosmicAtmosphere.byId(atmosphereId);
+
+  CosmicAtmosphere get atmosphere {
+    final raw = rawAtmosphere;
+    return CosmicAtmosphere(
+      id: raw.id,
+      name: raw.name,
+      primary: visualConfig.gradeColor(raw.primary),
+      secondary: visualConfig.gradeColor(raw.secondary),
+    );
+  }
+
+  void triggerHaptic([bool light = false]) {
+    if (!visualConfig.hapticEnabled) return;
+    if (light) {
+      HapticFeedback.lightImpact();
+    } else {
+      HapticFeedback.selectionClick();
+    }
+  }
 
   Future<Directory> _resolveDir() async {
     if (_baseDirPath != null) {
@@ -797,12 +946,11 @@ class DiaryStore extends ChangeNotifier {
         final raw = await autoFile.readAsString();
         applyJsonString(raw, persist: false);
       } else {
-        seedStarterConstellation(persist: true);
+        entries = [];
+        await save();
       }
     } catch (_) {
-      if (entries.isEmpty) {
-        seedStarterConstellation(persist: false);
-      }
+      entries = [];
     }
   }
 
@@ -850,11 +998,12 @@ class DiaryStore extends ChangeNotifier {
 
   String exportJsonString() {
     final map = {
-      'version': 2,
+      'version': 3,
       'exportedAt': DateTime.now().toIso8601String(),
       'atmosphereId': atmosphereId,
       'hasSeenGuide': hasSeenGuide,
       'graphConfig': graphConfig.toJson(),
+      'visualConfig': visualConfig.toJson(),
       'entries': entries.map((e) => e.toJson()).toList(),
     };
     return const JsonEncoder.withIndent('  ').convert(map);
@@ -900,7 +1049,6 @@ class DiaryStore extends ChangeNotifier {
     if (decoded['graphConfig'] is Map) {
       graphConfig = GraphConfig.fromJson(Map<String, dynamic>.from(decoded['graphConfig'] as Map));
     } else {
-      // Обратная совместимость с версией v1.0.0
       graphConfig = GraphConfig(
         includeTags: (decoded['graphIncludeTags'] as bool?) ?? true,
         includeSemantic: (decoded['graphIncludeSemantic'] as bool?) ?? true,
@@ -908,14 +1056,29 @@ class DiaryStore extends ChangeNotifier {
       );
     }
 
+    if (decoded['visualConfig'] is Map) {
+      visualConfig =
+          AppVisualConfig.fromJson(Map<String, dynamic>.from(decoded['visualConfig'] as Map));
+    }
+
+    bool hadLegacyDemo = false;
     if (decoded['entries'] is List) {
-      entries = (decoded['entries'] as List)
-          .whereType<Map>()
+      final rawList = (decoded['entries'] as List).whereType<Map>().toList();
+      final filtered = rawList.where((m) {
+        final isDemoFlag = m['isDemo'] == true;
+        final isDemoId = (m['id'] ?? '').toString().startsWith('demo_');
+        if (isDemoFlag || isDemoId) {
+          hadLegacyDemo = true;
+          return false;
+        }
+        return true;
+      });
+      entries = filtered
           .map((m) => ThoughtEntry.fromJson(Map<String, dynamic>.from(m)))
           .toList();
     }
     notifyListeners();
-    if (persist) {
+    if (persist || hadLegacyDemo) {
       save();
     }
   }
@@ -929,6 +1092,19 @@ class DiaryStore extends ChangeNotifier {
 
   void setAtmosphere(String id) {
     atmosphereId = id;
+    notifyListeners();
+    save();
+  }
+
+  void updateVisualConfig(AppVisualConfig updated) {
+    visualConfig = updated;
+    notifyListeners();
+    save();
+  }
+
+  void resetVisualConfig() {
+    visualConfig = const AppVisualConfig();
+    atmosphereId = 'ether';
     notifyListeners();
     save();
   }
@@ -962,7 +1138,6 @@ class DiaryStore extends ChangeNotifier {
         final merged = existing.copyWith(
           text: '${existing.text}\n\n${text.trim()}',
           updatedAt: ms,
-          isDemo: false,
         );
         entries[existingIdx] = merged;
         notifyListeners();
@@ -1001,7 +1176,6 @@ class DiaryStore extends ChangeNotifier {
       text: text ?? old.text,
       kind: kind ?? old.kind,
       isPinned: isPinned ?? old.isPinned,
-      isDemo: text != null ? false : old.isDemo,
       manualLinks: manualLinks ?? old.manualLinks,
       updatedAt: DateTime.now().millisecondsSinceEpoch,
     );
@@ -1043,12 +1217,6 @@ class DiaryStore extends ChangeNotifier {
         entries[i] = entries[i].copyWith(manualLinks: cleaned);
       }
     }
-    notifyListeners();
-    save();
-  }
-
-  void clearDemoEntries() {
-    entries.removeWhere((e) => e.isDemo);
     notifyListeners();
     save();
   }
@@ -1132,104 +1300,6 @@ class DiaryStore extends ChangeNotifier {
   }
 
   int connectionScore(ThoughtEntry target) => analyzeConnectionsFor(target).length;
-
-  void seedStarterConstellation({bool persist = true}) {
-    final now = DateTime.now();
-    String dayOffset(int minusDays) => DateHelper.toIso(now.subtract(Duration(days: minusDays)));
-    final baseMs = now.millisecondsSinceEpoch - 3 * 86400000;
-
-    final demo = <ThoughtEntry>[
-      ThoughtEntry(
-        id: 'demo_1',
-        date: dayOffset(3),
-        time: '11:20',
-        createdAt: baseMs + 10000,
-        updatedAt: baseMs + 10000,
-        kind: ThoughtKind.idea,
-        isPinned: true,
-        isDemo: true,
-        text: 'Хочется личное пространство для мыслей без лишнего шума — как [[Дневник мыслей]], где заметки сами складываются в живой космос #идеи #фокус',
-      ),
-      ThoughtEntry(
-        id: 'demo_2',
-        date: dayOffset(3),
-        time: '22:40',
-        createdAt: baseMs + 42000,
-        updatedAt: baseMs + 42000,
-        kind: ThoughtKind.summary,
-        isDemo: true,
-        text: 'Хороший плотный день. Когда выгружаешь мысли из головы вечером, внимание перестаёт распыляться и засыпаешь намного спокойнее [[Режим]] #фокус',
-      ),
-      ThoughtEntry(
-        id: 'demo_3',
-        date: dayOffset(2),
-        time: '14:05',
-        createdAt: baseMs + 95000,
-        updatedAt: baseMs + 95000,
-        kind: ThoughtKind.info,
-        isDemo: true,
-        text: 'Принцип [[Чистый интерфейс]]: убирать всё второстепенное, пока на экране не останется только суть и тактильное удовольствие https://obsidian.md #дизайн',
-      ),
-      ThoughtEntry(
-        id: 'demo_4',
-        date: dayOffset(2),
-        time: '19:30',
-        createdAt: baseMs + 115000,
-        updatedAt: baseMs + 115000,
-        kind: ThoughtKind.insight,
-        isPinned: true,
-        isDemo: true,
-        text: 'Лучшие решения приходят не во время спешки, а на прогулке или после тренировки, когда мозг сам соединяет разрозненные точки в граф #инсайт #фокус',
-      ),
-      ThoughtEntry(
-        id: 'demo_5',
-        date: dayOffset(1),
-        time: '10:15',
-        createdAt: baseMs + 180000,
-        updatedAt: baseMs + 180000,
-        kind: ThoughtKind.thought,
-        isDemo: true,
-        text: 'Надо проверить, как [[Режим]] сна влияет на ясность идей утром. Два дня ложился вовремя — концентрация совсем другого уровня #энергия',
-      ),
-      ThoughtEntry(
-        id: 'demo_6',
-        date: dayOffset(1),
-        time: '21:50',
-        createdAt: baseMs + 215000,
-        updatedAt: baseMs + 215000,
-        kind: ThoughtKind.idea,
-        isDemo: true,
-        text: 'В [[Дневник мыслей]] круто кидать короткие импульсы прямо как в чат с собой, а связи через [[Чистый интерфейс]] пусть подсвечиваются в нейрографе #идеи #дизайн',
-        manualLinks: const ['demo_1'],
-      ),
-      ThoughtEntry(
-        id: 'demo_7',
-        date: dayOffset(0),
-        time: '09:40',
-        createdAt: baseMs + 260000,
-        updatedAt: baseMs + 260000,
-        kind: ThoughtKind.mood,
-        isDemo: true,
-        text: 'Спокойное сфокусированное утро. Хочется строить новые штуки, экспериментировать с визуалом и не перегружать день мелочами #энергия',
-      ),
-      ThoughtEntry(
-        id: 'demo_8',
-        date: dayOffset(0),
-        time: '15:10',
-        createdAt: baseMs + 290000,
-        updatedAt: baseMs + 290000,
-        kind: ThoughtKind.insight,
-        isDemo: true,
-        text: 'Заметил, что старые записи интересно перечитывать через случайное напоминание — сразу видно, какие мысли в [[Дневник мыслей]] реально важны спустя время #инсайт',
-      ),
-    ];
-
-    entries = [...entries.where((e) => !e.isDemo), ...demo];
-    notifyListeners();
-    if (persist) {
-      save();
-    }
-  }
 }
 
 // ==================== ДВИЖОК НЕЙРОГРАФА (120 FPS FORCE PHYSICS) ====================
@@ -1709,18 +1779,20 @@ class ThoughtDiaryApp extends StatelessWidget {
     return AnimatedBuilder(
       animation: DiaryStore.instance,
       builder: (context, _) {
-        final atm = DiaryStore.instance.atmosphere;
+        final store = DiaryStore.instance;
+        final atm = store.atmosphere;
+        final visual = store.visualConfig;
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           title: 'Дневник',
           theme: ThemeData(
             useMaterial3: true,
             brightness: Brightness.dark,
-            scaffoldBackgroundColor: ColorValue.abyss,
+            scaffoldBackgroundColor: visual.abyssBg,
             colorScheme: ColorScheme.dark(
               primary: atm.primary,
               secondary: atm.secondary,
-              surface: ColorValue.nebula,
+              surface: visual.nebulaBg,
             ),
             splashFactory: InkSparkle.splashFactory,
             textSelectionTheme: TextSelectionThemeData(
@@ -1759,11 +1831,12 @@ class _DiaryShellScreenState extends State<DiaryShellScreen> {
     NativeSystemService.listenSharedText(_handleIncomingShare);
     _checkInitialShare();
 
-    // Автоматический показ интерактивной книжки-гайда при первом запуске
+    // Автоматический показ интерактивной книжки-гайда ровно 1 раз при первом запуске
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _guideAutoTriggered) return;
       if (!DiaryStore.instance.hasSeenGuide) {
         _guideAutoTriggered = true;
+        DiaryStore.instance.markGuideSeen();
         _openInteractiveGuide(initialChapter: 0, isFirstLaunch: true);
       }
     });
@@ -1861,7 +1934,9 @@ class _DiaryShellScreenState extends State<DiaryShellScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final atm = DiaryStore.instance.atmosphere;
+    final store = DiaryStore.instance;
+    final atm = store.atmosphere;
+    final visual = store.visualConfig;
     final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 90;
 
     Widget activeScreen;
@@ -1873,7 +1948,6 @@ class _DiaryShellScreenState extends State<DiaryShellScreen> {
           onConsumedFocus: () => _graphFocusNodeId = null,
           onOpenEntryDay: _openDayInStream,
           onShowLinkSheet: (entry) => _showManualLinkSheet(context, entry),
-          onOpenGuide: () => _openInteractiveGuide(initialChapter: 3),
         );
         break;
       case 2:
@@ -1885,7 +1959,6 @@ class _DiaryShellScreenState extends State<DiaryShellScreen> {
           onOpenDayInStream: _openDayInStream,
           onOpenTokenSheet: (type, val) => _showTokenConnectionsSheet(context, type, val),
           onShowConnectionsBreakdown: (entry) => _showEntryConnectionsSheet(context, entry),
-          onOpenGuide: () => _openInteractiveGuide(initialChapter: 4),
         );
         break;
       default:
@@ -1900,13 +1973,12 @@ class _DiaryShellScreenState extends State<DiaryShellScreen> {
           onShowConnectionsBreakdown: (entry) => _showEntryConnectionsSheet(context, entry),
           onShowLinkSheet: (entry) => _showManualLinkSheet(context, entry),
           onOpenSettings: () => _showStudioSettingsSheet(context),
-          onOpenGuide: ({int chapter = 0}) => _openInteractiveGuide(initialChapter: chapter),
           onToast: _showToast,
         );
     }
 
     return Scaffold(
-      backgroundColor: ColorValue.abyss,
+      backgroundColor: visual.abyssBg,
       resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
@@ -1916,13 +1988,16 @@ class _DiaryShellScreenState extends State<DiaryShellScreen> {
                 painter: _AmbientNebulaPainter(
                   primary: atm.primary,
                   secondary: atm.secondary,
+                  glowIntensity: visual.glowIntensity,
                 ),
               ),
             ),
           ),
           Positioned.fill(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 230),
+              duration: visual.inputAnimation == 'minimal'
+                  ? Duration.zero
+                  : visual.scaledDuration(220),
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
               child: activeScreen,
@@ -1939,7 +2014,7 @@ class _DiaryShellScreenState extends State<DiaryShellScreen> {
                   atmosphere: atm,
                   onChanged: (idx) {
                     if (_tabIndex == idx) return;
-                    HapticFeedback.selectionClick();
+                    store.triggerHaptic();
                     FocusManager.instance.primaryFocus?.unfocus();
                     setState(() => _tabIndex = idx);
                   },
@@ -2511,12 +2586,13 @@ class _DiaryShellScreenState extends State<DiaryShellScreen> {
           animation: store,
           builder: (ctx, _) {
             final atm = store.atmosphere;
+            final visual = store.visualConfig;
             return Container(
               constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+                maxHeight: MediaQuery.of(ctx).size.height * 0.88,
               ),
               decoration: BoxDecoration(
-                color: ColorValue.nebula,
+                color: visual.nebulaBg,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
                 border: Border.all(color: cAlpha(ColorValue.border, 0.7)),
               ),
@@ -2539,22 +2615,50 @@ class _DiaryShellScreenState extends State<DiaryShellScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      const Text(
-                        'Настройки и помощь',
-                        style: TextStyle(
-                          color: ColorValue.starlight,
-                          fontSize: 18.5,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Настройки',
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: ColorValue.starlight,
+                                fontSize: 19.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () {
+                              store.triggerHaptic();
+                              store.resetVisualConfig();
+                              _showToast('Оформление сброшено по умолчанию');
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: visual.glassBg,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: cAlpha(ColorValue.border, 0.5)),
+                              ),
+                              child: const Text(
+                                'Сбросить вид',
+                                style: TextStyle(color: ColorValue.mist, fontSize: 11.5),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       const Text(
-                        '100% оффлайн · без доступа к интернету · данные только у тебя',
-                        style: TextStyle(color: ColorValue.mist, fontSize: 12.2),
+                        '100% оффлайн · без интернета · все записи только на телефоне',
+                        style: TextStyle(color: ColorValue.mist, fontSize: 12),
                       ),
                       const SizedBox(height: 14),
 
-                      // Главная кнопка интерактивной книжки-гайда вверху настроек
+                      // Единственное место постоянного вызова книжки-гайда
                       InkWell(
                         borderRadius: BorderRadius.circular(18),
                         onTap: () {
@@ -2590,16 +2694,16 @@ class _DiaryShellScreenState extends State<DiaryShellScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Книжка-гайд: как пользоваться дневником',
+                                      'Книжка-гайд по приложению',
                                       style: TextStyle(
                                         color: ColorValue.starlight,
                                         fontSize: 14.2,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    SizedBox(height: 3),
+                                    SizedBox(height: 2),
                                     Text(
-                                      'Чем отличаются типы мыслей, как работают связи и как настроить граф',
+                                      'Типы записей, связи и настройка графа',
                                       style: TextStyle(color: ColorValue.softText, fontSize: 12),
                                     ),
                                   ],
@@ -2611,35 +2715,36 @@ class _DiaryShellScreenState extends State<DiaryShellScreen> {
                         ),
                       ),
 
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 20),
                       const Text(
-                        'Цветовая атмосфера',
+                        'Атмосфера и цветокоррекция',
                         style: TextStyle(
                           color: ColorValue.softText,
-                          fontSize: 13,
+                          fontSize: 13.2,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 9),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: CosmicAtmosphere.presets.map((preset) {
                           final selected = preset.id == atm.id;
+                          final gradedDot = visual.gradeColor(preset.primary);
                           return InkWell(
                             borderRadius: BorderRadius.circular(14),
                             onTap: () {
-                              HapticFeedback.selectionClick();
+                              store.triggerHaptic();
                               store.setAtmosphere(preset.id);
                             },
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
                               decoration: BoxDecoration(
-                                color: selected ? cAlpha(preset.primary, 0.16) : ColorValue.glass,
+                                color: selected ? cAlpha(gradedDot, 0.16) : visual.glassBg,
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
                                   color: selected
-                                      ? preset.primary
+                                      ? gradedDot
                                       : cAlpha(ColorValue.border, 0.55),
                                 ),
                               ),
@@ -2650,22 +2755,23 @@ class _DiaryShellScreenState extends State<DiaryShellScreen> {
                                     width: 10,
                                     height: 10,
                                     decoration: BoxDecoration(
-                                      color: preset.primary,
+                                      color: gradedDot,
                                       shape: BoxShape.circle,
                                       boxShadow: [
                                         BoxShadow(
-                                          color: cAlpha(preset.primary, 0.6),
+                                          color: cAlpha(
+                                              gradedDot, 0.6 * visual.glowIntensity.clamp(0.0, 1.0)),
                                           blurRadius: 6,
                                         ),
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: 7),
                                   Text(
                                     preset.name,
                                     style: TextStyle(
                                       color: selected ? ColorValue.starlight : ColorValue.softText,
-                                      fontSize: 13,
+                                      fontSize: 12.6,
                                       fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                                     ),
                                   ),
@@ -2675,12 +2781,169 @@ class _DiaryShellScreenState extends State<DiaryShellScreen> {
                           );
                         }).toList(),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                        decoration: BoxDecoration(
+                          color: visual.glassBg,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: cAlpha(ColorValue.border, 0.45)),
+                        ),
+                        child: Column(
+                          children: [
+                            _CompactSliderRow(
+                              label: 'Сдвиг оттенка (Тон)',
+                              valueText: '${visual.hueShift.round()}°',
+                              value: visual.hueShift,
+                              min: -180.0,
+                              max: 180.0,
+                              accent: atm.primary,
+                              onChanged: (v) =>
+                                  store.updateVisualConfig(visual.copyWith(hueShift: v)),
+                            ),
+                            _CompactSliderRow(
+                              label: 'Насыщенность цветов',
+                              valueText: '${(visual.saturation * 100).round()}%',
+                              value: visual.saturation,
+                              min: 0.40,
+                              max: 1.60,
+                              accent: atm.secondary,
+                              onChanged: (v) =>
+                                  store.updateVisualConfig(visual.copyWith(saturation: v)),
+                            ),
+                            _CompactSliderRow(
+                              label: 'Контраст фона и карточек',
+                              valueText: '${(visual.contrast * 100).round()}%',
+                              value: visual.contrast,
+                              min: 0.85,
+                              max: 1.35,
+                              accent: atm.primary,
+                              onChanged: (v) =>
+                                  store.updateVisualConfig(visual.copyWith(contrast: v)),
+                            ),
+                            _CompactSliderRow(
+                              label: 'Свечение неона и звёзд',
+                              valueText: '${(visual.glowIntensity * 100).round()}%',
+                              value: visual.glowIntensity,
+                              min: 0.0,
+                              max: 1.80,
+                              accent: ColorValue.mint,
+                              onChanged: (v) =>
+                                  store.updateVisualConfig(visual.copyWith(glowIntensity: v)),
+                            ),
+                            const SizedBox(height: 2),
+                            _CompactToggleRow(
+                              label: 'Чистый чёрный фон (AMOLED)',
+                              subtitle: 'Идеально глубокий чёрный #000000',
+                              value: visual.pureAmoledBlack,
+                              accent: atm.primary,
+                              onChanged: (val) {
+                                store.triggerHaptic();
+                                store.updateVisualConfig(visual.copyWith(pureAmoledBlack: val));
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Анимации и интерфейс',
+                        style: TextStyle(
+                          color: ColorValue.softText,
+                          fontSize: 13.2,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 9),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                        decoration: BoxDecoration(
+                          color: visual.glassBg,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: cAlpha(ColorValue.border, 0.45)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Анимация при вводе и отправке текста',
+                              style: TextStyle(color: ColorValue.softText, fontSize: 12),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 7,
+                              runSpacing: 7,
+                              children: [
+                                for (final (id, title) in [
+                                  ('pulse', 'Импульс'),
+                                  ('sparks', 'Искры'),
+                                  ('wave', 'Волна'),
+                                  ('minimal', 'Минимум'),
+                                ])
+                                  _GraphFilterPill(
+                                    label: title,
+                                    active: visual.inputAnimation == id,
+                                    color: atm.primary,
+                                    onTap: () {
+                                      store.triggerHaptic();
+                                      store.updateVisualConfig(
+                                          visual.copyWith(inputAnimation: id));
+                                    },
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            _CompactSliderRow(
+                              label: 'Скорость анимаций',
+                              valueText: '${(visual.animationSpeed * 100).round()}%',
+                              value: visual.animationSpeed,
+                              min: 0.60,
+                              max: 1.60,
+                              accent: atm.primary,
+                              onChanged: (v) =>
+                                  store.updateVisualConfig(visual.copyWith(animationSpeed: v)),
+                            ),
+                            _CompactSliderRow(
+                              label: 'Размер шрифта записей',
+                              valueText: '${(visual.textScale * 100).round()}%',
+                              value: visual.textScale,
+                              min: 0.88,
+                              max: 1.20,
+                              accent: atm.secondary,
+                              onChanged: (v) =>
+                                  store.updateVisualConfig(visual.copyWith(textScale: v)),
+                            ),
+                            _CompactSliderRow(
+                              label: 'Скругление карточек',
+                              valueText: '${visual.cardRadius.round()} px',
+                              value: visual.cardRadius,
+                              min: 12.0,
+                              max: 26.0,
+                              accent: atm.primary,
+                              onChanged: (v) =>
+                                  store.updateVisualConfig(visual.copyWith(cardRadius: v)),
+                            ),
+                            _CompactToggleRow(
+                              label: 'Виброотклик',
+                              subtitle: 'Мягкая тактильность при нажатиях и отправке',
+                              value: visual.hapticEnabled,
+                              accent: atm.primary,
+                              onChanged: (val) {
+                                store.updateVisualConfig(visual.copyWith(hapticEnabled: val));
+                                if (val) HapticFeedback.selectionClick();
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
                       const Text(
                         'Резервные копии и данные',
                         style: TextStyle(
                           color: ColorValue.softText,
-                          fontSize: 13,
+                          fontSize: 13.2,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -2757,31 +3020,6 @@ class _DiaryShellScreenState extends State<DiaryShellScreen> {
                           },
                         ),
                       ],
-                      const SizedBox(height: 8),
-                      if (store.hasDemoEntries)
-                        _SettingsActionTile(
-                          icon: Icons.cleaning_services_rounded,
-                          color: ColorValue.rose,
-                          title: 'Очистить примеры (демо-записи)',
-                          subtitle: 'Удалит 8 стартовых примеров, твои записи останутся',
-                          onTap: () {
-                            store.clearDemoEntries();
-                            Navigator.pop(ctx);
-                            _showToast('Примеры удалены');
-                          },
-                        )
-                      else
-                        _SettingsActionTile(
-                          icon: Icons.auto_awesome_outlined,
-                          color: ColorValue.mist,
-                          title: 'Загрузить примеры для теста графа',
-                          subtitle: 'Добавит 8 связанных демо-записей (можно удалить в 1 тап)',
-                          onTap: () {
-                            store.seedStarterConstellation();
-                            Navigator.pop(ctx);
-                            _showToast('Примеры добавлены');
-                          },
-                        ),
                     ],
                   ),
                 ),
@@ -3696,17 +3934,71 @@ class _FloatingSpaceDock extends StatelessWidget {
   }
 }
 
+class _CompactToggleRow extends StatelessWidget {
+  final String label;
+  final String subtitle;
+  final bool value;
+  final Color accent;
+  final ValueChanged<bool> onChanged;
+
+  const _CompactToggleRow({
+    required this.label,
+    required this.subtitle,
+    required this.value,
+    required this.accent,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(color: ColorValue.starlight, fontSize: 12.6),
+              ),
+              Text(
+                subtitle,
+                style: const TextStyle(color: ColorValue.mist, fontSize: 11.2),
+              ),
+            ],
+          ),
+        ),
+        Switch.adaptive(
+          value: value,
+          activeColor: accent,
+          activeTrackColor: cAlpha(accent, 0.35),
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
+}
+
 class _AmbientNebulaPainter extends CustomPainter {
   final Color primary;
   final Color secondary;
+  final double glowIntensity;
 
-  const _AmbientNebulaPainter({required this.primary, required this.secondary});
+  const _AmbientNebulaPainter({
+    required this.primary,
+    required this.secondary,
+    this.glowIntensity = 1.0,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (glowIntensity <= 0.02) return;
+    final topAlpha = (0.08 * glowIntensity).clamp(0.0, 0.22);
+    final bottomAlpha = (0.07 * glowIntensity).clamp(0.0, 0.20);
+
     final topGlow = Paint()
       ..shader = RadialGradient(
-        colors: [cAlpha(primary, 0.08), Colors.transparent],
+        colors: [cAlpha(primary, topAlpha), Colors.transparent],
       ).createShader(
         Rect.fromCircle(
           center: Offset(size.width * 0.85, size.height * 0.08),
@@ -3717,7 +4009,7 @@ class _AmbientNebulaPainter extends CustomPainter {
 
     final bottomGlow = Paint()
       ..shader = RadialGradient(
-        colors: [cAlpha(secondary, 0.07), Colors.transparent],
+        colors: [cAlpha(secondary, bottomAlpha), Colors.transparent],
       ).createShader(
         Rect.fromCircle(
           center: Offset(size.width * 0.12, size.height * 0.82),
@@ -3729,11 +4021,106 @@ class _AmbientNebulaPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _AmbientNebulaPainter oldDelegate) {
-    return oldDelegate.primary != primary || oldDelegate.secondary != secondary;
+    return oldDelegate.primary != primary ||
+        oldDelegate.secondary != secondary ||
+        oldDelegate.glowIntensity != glowIntensity;
   }
 }
 
 // ==================== ПРОСТРАНСТВО 1: ПОТОК (ЧАТ С СОБОЙ + ИТОГ ДНЯ) ====================
+
+class _TypingSpark {
+  double x; // 0..1 normalized across composer width
+  double y; // px relative to bottom of composer spark layer
+  double vx;
+  double vy;
+  double life; // 1.0 -> 0.0
+  double size;
+  final Color color;
+
+  _TypingSpark({
+    required this.x,
+    required this.y,
+    required this.vx,
+    required this.vy,
+    required this.size,
+    required this.color,
+  }) : life = 1.0;
+}
+
+class _TypingSparksPainter extends CustomPainter {
+  final List<_TypingSpark> sparks;
+  final double glowIntensity;
+
+  _TypingSparksPainter({required this.sparks, required this.glowIntensity});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..style = PaintingStyle.fill;
+    for (final s in sparks) {
+      if (s.life <= 0) continue;
+      final px = s.x * size.width;
+      final py = size.height - s.y;
+      final a = (s.life * s.life).clamp(0.0, 1.0);
+      if (glowIntensity > 0.1) {
+        p.color = cAlpha(s.color, a * 0.35 * glowIntensity.clamp(0.0, 1.4));
+        canvas.drawCircle(Offset(px, py), s.size * 2.4, p);
+      }
+      p.color = cAlpha(Color.lerp(s.color, ColorValue.starlight, 0.4)!, a);
+      canvas.drawCircle(Offset(px, py), s.size * (0.45 + 0.55 * s.life), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TypingSparksPainter oldDelegate) => true;
+}
+
+class _AnimatedWaveBorderPainter extends CustomPainter {
+  final double phase;
+  final double radius;
+  final Color color;
+  final double strength;
+
+  _AnimatedWaveBorderPainter({
+    required this.phase,
+    required this.radius,
+    required this.color,
+    required this.strength,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (strength <= 0.01) return;
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(rect.deflate(0.8), Radius.circular(radius));
+    final shader = SweepGradient(
+      center: Alignment.center,
+      startAngle: 0,
+      endAngle: math.pi * 2,
+      transform: GradientRotation(phase * math.pi * 2),
+      colors: [
+        cAlpha(color, 0.0),
+        cAlpha(color, 0.85 * strength),
+        cAlpha(ColorValue.starlight, 0.65 * strength),
+        cAlpha(color, 0.0),
+      ],
+      stops: const [0.0, 0.18, 0.28, 0.45],
+    ).createShader(rect);
+
+    final paint = Paint()
+      ..shader = shader
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.9;
+    canvas.drawRRect(rrect, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AnimatedWaveBorderPainter oldDelegate) {
+    return oldDelegate.phase != phase ||
+        oldDelegate.strength != strength ||
+        oldDelegate.color != color;
+  }
+}
 
 class StreamDayView extends StatefulWidget {
   final String selectedDate;
@@ -3745,7 +4132,6 @@ class StreamDayView extends StatefulWidget {
   final ValueChanged<ThoughtEntry> onShowConnectionsBreakdown;
   final ValueChanged<ThoughtEntry> onShowLinkSheet;
   final VoidCallback onOpenSettings;
-  final void Function({int chapter}) onOpenGuide;
   final ValueChanged<String> onToast;
 
   const StreamDayView({
@@ -3759,7 +4145,6 @@ class StreamDayView extends StatefulWidget {
     required this.onShowConnectionsBreakdown,
     required this.onShowLinkSheet,
     required this.onOpenSettings,
-    required this.onOpenGuide,
     required this.onToast,
   });
 
@@ -3767,20 +4152,107 @@ class StreamDayView extends StatefulWidget {
   State<StreamDayView> createState() => _StreamDayViewState();
 }
 
-class _StreamDayViewState extends State<StreamDayView> {
+class _StreamDayViewState extends State<StreamDayView>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _inputCtrl = TextEditingController();
   final FocusNode _inputFocus = FocusNode();
   final ScrollController _scrollCtrl = ScrollController();
+  final math.Random _rng = math.Random();
+
+  late final Ticker _fxTicker;
+  Duration _lastFxTick = Duration.zero;
+  final List<_TypingSpark> _sparks = [];
+  double _pulseValue = 0.0;
+  double _wavePhase = 0.0;
+  double _sendBounce = 0.0;
+  int _lastTextLen = 0;
 
   String _selectedKind = ThoughtKind.thought;
   bool _orbitalStripOpen = false;
   String? _editingEntryId;
+  final Set<String> _freshEntryIds = {};
 
   @override
   void initState() {
     super.initState();
     _inputCtrl.addListener(_onTextChanged);
+    _inputFocus.addListener(_onFocusChanged);
+    _fxTicker = createTicker(_onFxTick);
     _consumeSharedIfNeeded();
+  }
+
+  void _onFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _ensureFxRunning() {
+    if (!_fxTicker.isActive) {
+      _lastFxTick = Duration.zero;
+      _fxTicker.start();
+    }
+  }
+
+  void _onFxTick(Duration elapsed) {
+    final dt = _lastFxTick == Duration.zero
+        ? 0.016
+        : ((elapsed - _lastFxTick).inMicroseconds / 1000000.0).clamp(0.004, 0.05);
+    _lastFxTick = elapsed;
+
+    final speed = DiaryStore.instance.visualConfig.animationSpeed;
+    bool active = false;
+
+    if (_pulseValue > 0.002) {
+      _pulseValue = math.max(0.0, _pulseValue - dt * 2.4 * speed);
+      active = true;
+    }
+    if (_sendBounce > 0.002) {
+      _sendBounce = math.max(0.0, _sendBounce - dt * 3.8 * speed);
+      active = true;
+    }
+    if (DiaryStore.instance.visualConfig.inputAnimation == 'wave' &&
+        (_inputFocus.hasFocus || _pulseValue > 0.02)) {
+      _wavePhase = (_wavePhase + dt * 0.55 * speed) % 1.0;
+      active = true;
+    }
+    if (_sparks.isNotEmpty) {
+      for (final s in _sparks) {
+        s.x += s.vx * dt * speed;
+        s.y += s.vy * dt * speed;
+        s.vy -= 55.0 * dt * speed;
+        s.life -= dt * 1.45 * speed;
+      }
+      _sparks.removeWhere((s) => s.life <= 0);
+      if (_sparks.isNotEmpty) active = true;
+    }
+
+    if (mounted) {
+      setState(() {});
+    }
+    if (!active && _fxTicker.isActive) {
+      _fxTicker.stop();
+    }
+  }
+
+  void _spawnTypingSparks({required int count, bool fromSendOrb = false}) {
+    final store = DiaryStore.instance;
+    final col = ThoughtKind.color(_selectedKind, store.atmosphere);
+    for (int i = 0; i < count; i++) {
+      final startX = fromSendOrb ? (0.86 + _rng.nextDouble() * 0.09) : (0.14 + _rng.nextDouble() * 0.66);
+      final startY = fromSendOrb ? 26.0 : (14.0 + _rng.nextDouble() * 14.0);
+      _sparks.add(
+        _TypingSpark(
+          x: startX,
+          y: startY,
+          vx: (_rng.nextDouble() - 0.5) * (fromSendOrb ? 0.55 : 0.24),
+          vy: fromSendOrb ? (55.0 + _rng.nextDouble() * 68.0) : (26.0 + _rng.nextDouble() * 38.0),
+          size: fromSendOrb ? (2.2 + _rng.nextDouble() * 2.2) : (1.5 + _rng.nextDouble() * 1.6),
+          color: col,
+        ),
+      );
+    }
+    if (_sparks.length > 48) {
+      _sparks.removeRange(0, _sparks.length - 48);
+    }
   }
 
   @override
@@ -3804,12 +4276,29 @@ class _StreamDayViewState extends State<StreamDayView> {
   }
 
   void _onTextChanged() {
+    final curLen = _inputCtrl.text.length;
+    final grew = curLen > _lastTextLen;
+    _lastTextLen = curLen;
+
+    final anim = DiaryStore.instance.visualConfig.inputAnimation;
+    if (grew && anim != 'minimal') {
+      _pulseValue = 1.0;
+      if (anim == 'sparks') {
+        _spawnTypingSparks(count: 3);
+      }
+      _ensureFxRunning();
+    } else if (anim == 'wave' && _inputFocus.hasFocus) {
+      _ensureFxRunning();
+    }
+
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _fxTicker.dispose();
     _inputCtrl.removeListener(_onTextChanged);
+    _inputFocus.removeListener(_onFocusChanged);
     _inputCtrl.dispose();
     _inputFocus.dispose();
     _scrollCtrl.dispose();
@@ -3820,8 +4309,18 @@ class _StreamDayViewState extends State<StreamDayView> {
     final raw = _inputCtrl.text.trim();
     if (raw.isEmpty) return;
 
-    HapticFeedback.lightImpact();
     final store = DiaryStore.instance;
+    final anim = store.visualConfig.inputAnimation;
+    store.triggerHaptic(true);
+
+    if (anim != 'minimal') {
+      _pulseValue = 1.0;
+      _sendBounce = 1.0;
+      if (anim == 'sparks' || anim == 'pulse') {
+        _spawnTypingSparks(count: anim == 'sparks' ? 12 : 6, fromSendOrb: true);
+      }
+      _ensureFxRunning();
+    }
 
     if (_editingEntryId != null) {
       store.updateEntry(
@@ -3834,17 +4333,20 @@ class _StreamDayViewState extends State<StreamDayView> {
         _selectedKind = ThoughtKind.thought;
       });
       _inputCtrl.clear();
+      _lastTextLen = 0;
       widget.onToast('Запись обновлена');
       return;
     }
 
-    store.addEntry(
+    final created = store.addEntry(
       text: raw,
       date: widget.selectedDate,
       kind: _selectedKind,
     );
+    _freshEntryIds.add(created.id);
 
     _inputCtrl.clear();
+    _lastTextLen = 0;
     if (_selectedKind == ThoughtKind.summary) {
       setState(() => _selectedKind = ThoughtKind.thought);
     }
@@ -3852,8 +4354,8 @@ class _StreamDayViewState extends State<StreamDayView> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollCtrl.hasClients) {
         _scrollCtrl.animateTo(
-          _scrollCtrl.position.maxScrollExtent + 120,
-          duration: const Duration(milliseconds: 260),
+          _scrollCtrl.position.maxScrollExtent + 140,
+          duration: store.visualConfig.scaledDuration(260),
           curve: Curves.easeOutCubic,
         );
       }
@@ -3971,21 +4473,23 @@ class _StreamDayViewState extends State<StreamDayView> {
     }
 
     final activeKindColor = ThoughtKind.color(_selectedKind, atm);
+    final visual = store.visualConfig;
+    final showOrbital = _orbitalStripOpen && !keyboardOpen;
 
     return SafeArea(
       bottom: false,
       child: Column(
         children: [
-          // 1. Понятная шапка с кнопкой Гайда (?) и Календаря
+          // 1. Чистая шапка без лишних кнопок гайда
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 10, 12, 6),
+            padding: EdgeInsets.fromLTRB(18, keyboardOpen ? 6 : 10, 12, keyboardOpen ? 4 : 6),
             child: Row(
               children: [
                 Expanded(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () {
-                      HapticFeedback.selectionClick();
+                      store.triggerHaptic();
                       setState(() => _orbitalStripOpen = !_orbitalStripOpen);
                     },
                     child: Column(
@@ -3994,18 +4498,23 @@ class _StreamDayViewState extends State<StreamDayView> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              DateHelper.humanDateTitle(widget.selectedDate),
-                              style: const TextStyle(
-                                color: ColorValue.starlight,
-                                fontSize: 23,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: -0.3,
+                            Flexible(
+                              child: Text(
+                                DateHelper.humanDateTitle(widget.selectedDate),
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: ColorValue.starlight,
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.3,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 4),
                             Icon(
-                              _orbitalStripOpen
+                              showOrbital
                                   ? Icons.keyboard_arrow_up_rounded
                                   : Icons.keyboard_arrow_down_rounded,
                               color: ColorValue.mist,
@@ -4013,20 +4522,24 @@ class _StreamDayViewState extends State<StreamDayView> {
                             ),
                           ],
                         ),
-                        Text(
-                          DateHelper.humanDateSubtitle(widget.selectedDate),
-                          style: const TextStyle(
-                            color: ColorValue.mist,
-                            fontSize: 12.4,
+                        if (!keyboardOpen)
+                          Text(
+                            DateHelper.humanDateSubtitle(widget.selectedDate),
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: ColorValue.mist,
+                              fontSize: 12.4,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                   ),
                 ),
                 if (widget.selectedDate != DateHelper.todayIso())
                   Padding(
-                    padding: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsets.only(right: 4),
                     child: TextButton(
                       onPressed: () => widget.onDateChanged(DateHelper.todayIso()),
                       style: TextButton.styleFrom(
@@ -4040,34 +4553,6 @@ class _StreamDayViewState extends State<StreamDayView> {
                       child: const Text('Сегодня', style: TextStyle(fontSize: 12.3)),
                     ),
                   ),
-                // Кнопка Гайда (?)
-                InkWell(
-                  borderRadius: BorderRadius.circular(13),
-                  onTap: () => widget.onOpenGuide(chapter: 0),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: cAlpha(atm.primary, 0.12),
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(color: cAlpha(atm.primary, 0.35)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.help_outline_rounded, size: 15, color: atm.primary),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Гайд',
-                          style: TextStyle(
-                            color: atm.primary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
                 IconButton(
                   onPressed: () async {
                     final picked = await showDatePicker(
@@ -4085,59 +4570,17 @@ class _StreamDayViewState extends State<StreamDayView> {
                 ),
                 IconButton(
                   onPressed: widget.onOpenSettings,
-                  tooltip: 'Настройки, темы и бэкап',
+                  tooltip: 'Настройки',
                   icon: const Icon(Icons.settings_outlined, color: ColorValue.softText, size: 20),
                 ),
               ],
             ),
           ),
 
-          // Понятная плашка демо-примеров (вместо непонятного «Демо ×»)
-          if (store.hasDemoEntries)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                  color: cAlpha(ColorValue.glassElevated, 0.78),
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(color: cAlpha(ColorValue.border, 0.55)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.auto_awesome_outlined, size: 15, color: atm.secondary),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Добавлены 8 примеров для знакомства с графом',
-                        style: TextStyle(color: ColorValue.softText, fontSize: 12),
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        store.clearDemoEntries();
-                        widget.onToast('Примеры очищены — остались только твои записи');
-                      },
-                      child: const Text(
-                        'Убрать примеры',
-                        style: TextStyle(
-                          color: ColorValue.rose,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-          // Лента за 14 дней
+          // Лента за 14 дней (сворачивается автоматически при открытии клавиатуры)
           AnimatedCrossFade(
-            duration: const Duration(milliseconds: 200),
-            crossFadeState:
-                _orbitalStripOpen ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+            duration: visual.scaledDuration(190),
+            crossFadeState: showOrbital ? CrossFadeState.showSecond : CrossFadeState.showFirst,
             firstChild: const SizedBox(width: double.infinity, height: 0),
             secondChild: _OrbitalDaysStrip(
               selectedDate: widget.selectedDate,
@@ -4146,381 +4589,467 @@ class _StreamDayViewState extends State<StreamDayView> {
             ),
           ),
 
-          // 2. Лента записей выбранного дня
+          // 2. Лента записей выбранного дня (обёрнута в ClipRect — текст никогда не наедет на клавиатуру)
           Expanded(
-            child: dayAll.isEmpty
-                ? _EmptyDayInvitation(
-                    isToday: widget.selectedDate == DateHelper.todayIso(),
-                    atmosphere: atm,
-                    onQuickSummary: () {
-                      setState(() => _selectedKind = ThoughtKind.summary);
-                      _inputFocus.requestFocus();
-                    },
-                    onOpenGuide: () => widget.onOpenGuide(chapter: 1),
-                  )
-                : ListView(
-                    controller: _scrollCtrl,
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
-                    children: [
-                      for (final summary in daySummaries)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: _DaySummaryCapsule(
-                            entry: summary,
-                            atmosphere: atm,
-                            connectionCount: store.connectionScore(summary),
-                            onTapToken: widget.onOpenTokenSheet,
-                            onTapConnections: () => widget.onShowConnectionsBreakdown(summary),
-                            onAction: () => _showEntryActionsSheet(context, summary),
+            child: ClipRect(
+              child: dayAll.isEmpty
+                  ? _EmptyDayInvitation(
+                      isToday: widget.selectedDate == DateHelper.todayIso(),
+                      atmosphere: atm,
+                      onQuickSummary: () {
+                        setState(() => _selectedKind = ThoughtKind.summary);
+                        _inputFocus.requestFocus();
+                      },
+                    )
+                  : ListView(
+                      controller: _scrollCtrl,
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                      children: [
+                        for (final summary in daySummaries)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: _DaySummaryCapsule(
+                              entry: summary,
+                              atmosphere: atm,
+                              connectionCount: store.connectionScore(summary),
+                              onTapToken: widget.onOpenTokenSheet,
+                              onTapConnections: () => widget.onShowConnectionsBreakdown(summary),
+                              onAction: () => _showEntryActionsSheet(context, summary),
+                            ),
+                          ),
+                        if (daySummaries.isEmpty && !keyboardOpen)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(14),
+                                onTap: () {
+                                  store.triggerHaptic();
+                                  setState(() => _selectedKind = ThoughtKind.summary);
+                                  _inputFocus.requestFocus();
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: cAlpha(ThoughtKind.color(ThoughtKind.summary, atm), 0.08),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: cAlpha(ThoughtKind.color(ThoughtKind.summary, atm), 0.28),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.nights_stay_outlined,
+                                        size: 14,
+                                        color: ThoughtKind.color(ThoughtKind.summary, atm),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'Подвести общий итог дня',
+                                        style: TextStyle(
+                                          color: ThoughtKind.color(ThoughtKind.summary, atm),
+                                          fontSize: 12.2,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        for (int i = 0; i < dayMoments.length; i++)
+                          _AnimatedEntryEntrance(
+                            key: ValueKey('anim_${dayMoments[i].id}'),
+                            animate: _freshEntryIds.contains(dayMoments[i].id) &&
+                                visual.inputAnimation != 'minimal',
+                            duration: visual.scaledDuration(320),
+                            child: _MomentTimelineBubble(
+                              entry: dayMoments[i],
+                              isLast: i == dayMoments.length - 1,
+                              atmosphere: atm,
+                              connectionCount: store.connectionScore(dayMoments[i]),
+                              onTapToken: widget.onOpenTokenSheet,
+                              onTapConnections: () =>
+                                  widget.onShowConnectionsBreakdown(dayMoments[i]),
+                              onLongPressOrMenu: () =>
+                                  _showEntryActionsSheet(context, dayMoments[i]),
+                            ),
+                          ),
+                      ],
+                    ),
+            ),
+          ),
+
+          // 3. Непрозрачная нижняя панель ввода + настраиваемые анимации набора
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                padding: EdgeInsets.fromLTRB(
+                  12,
+                  8,
+                  12,
+                  keyboardOpen ? 10 : (MediaQuery.of(context).padding.bottom + 76),
+                ),
+                decoration: BoxDecoration(
+                  color: visual.abyssBg,
+                  border: Border(
+                    top: BorderSide(
+                      color: cAlpha(
+                        _pulseValue > 0.05 ? activeKindColor : ColorValue.border,
+                        _pulseValue > 0.05 ? (0.35 + 0.35 * _pulseValue) : 0.35,
+                      ),
+                    ),
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_editingEntryId != null)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: cAlpha(atm.primary, 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.edit_outlined, size: 15, color: atm.primary),
+                            const SizedBox(width: 8),
+                            const Expanded(
+                              child: Text(
+                                'Редактирование записи',
+                                style: TextStyle(color: ColorValue.starlight, fontSize: 12.5),
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  _editingEntryId = null;
+                                  _selectedKind = ThoughtKind.thought;
+                                });
+                                _inputCtrl.clear();
+                                _lastTextLen = 0;
+                              },
+                              child: const Icon(Icons.close_rounded, size: 17, color: ColorValue.mist),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    // Автодополнение при наборе # или [[
+                    if (autoCtx != null)
+                      Container(
+                        height: 34,
+                        margin: const EdgeInsets.only(bottom: 7),
+                        child: suggestions.isEmpty
+                            ? Align(
+                                alignment: Alignment.centerLeft,
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Text(
+                                    autoCtx.mode == 'wiki'
+                                        ? '◆ Напиши название темы внутри [[...]] — создастся новый центр связей'
+                                        : '◎ Напиши слово после # — создастся тег-рубрика',
+                                    style: TextStyle(
+                                      color: autoCtx.mode == 'wiki' ? atm.primary : atm.secondary,
+                                      fontSize: 11.8,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: suggestions.length,
+                                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                                itemBuilder: (_, idx) {
+                                  final val = suggestions[idx];
+                                  final isWiki = autoCtx.mode == 'wiki';
+                                  final col = isWiki ? atm.primary : atm.secondary;
+                                  return InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () => _applyAutocompleteSuggestion(autoCtx, val),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        color: cAlpha(col, 0.15),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: cAlpha(col, 0.45)),
+                                      ),
+                                      child: Text(
+                                        isWiki ? '◆ $val' : '#$val',
+                                        style: TextStyle(
+                                          color: col,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+
+                    // Полная читаемая подсказка текущего типа записи (без обрезки «...», можно листать)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: AnimatedSwitcher(
+                          duration: visual.scaledDuration(180),
+                          child: Row(
+                            key: ValueKey('hint_$_selectedKind'),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(color: activeKindColor, shape: BoxShape.circle),
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                '${ThoughtKind.label(_selectedKind)} — ${ThoughtKind.shortHint(_selectedKind)}',
+                                maxLines: 1,
+                                softWrap: false,
+                                style: const TextStyle(color: ColorValue.softText, fontSize: 11.9),
+                              ),
+                            ],
                           ),
                         ),
-                      if (daySummaries.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(14),
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                setState(() => _selectedKind = ThoughtKind.summary);
-                                _inputFocus.requestFocus();
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                                decoration: BoxDecoration(
-                                  color: cAlpha(ColorValue.aurora, 0.07),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(color: cAlpha(ColorValue.aurora, 0.24)),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.nights_stay_outlined, size: 14, color: ColorValue.aurora),
-                                    SizedBox(width: 6),
-                                    Text(
-                                      'Подвести общий итог дня',
-                                      style: TextStyle(color: ColorValue.aurora, fontSize: 12.2),
+                      ),
+                    ),
+
+                    // Кнопки быстрой вставки связей и выбора типа записи
+                    SizedBox(
+                      height: 30,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          _SyntaxQuickButton(
+                            label: '+ [[тема]]',
+                            color: atm.primary,
+                            onTap: () => _insertSyntaxHelper('[[]]'),
+                          ),
+                          const SizedBox(width: 6),
+                          _SyntaxQuickButton(
+                            label: '+ #тег',
+                            color: atm.secondary,
+                            onTap: () => _insertSyntaxHelper('#'),
+                          ),
+                          const SizedBox(width: 10),
+                          for (final k in ThoughtKind.all)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: GestureDetector(
+                                onTap: () {
+                                  store.triggerHaptic();
+                                  setState(() => _selectedKind = k);
+                                  if (visual.inputAnimation != 'minimal') {
+                                    _pulseValue = 0.7;
+                                    _ensureFxRunning();
+                                  }
+                                },
+                                child: AnimatedContainer(
+                                  duration: visual.scaledDuration(160),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: _selectedKind == k
+                                        ? cAlpha(ThoughtKind.color(k, atm), 0.18)
+                                        : cAlpha(visual.glassBg, 0.8),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: _selectedKind == k
+                                          ? cAlpha(ThoughtKind.color(k, atm), 0.7)
+                                          : cAlpha(ColorValue.border, 0.42),
                                     ),
-                                  ],
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        ThoughtKind.symbol(k),
+                                        style: TextStyle(
+                                          color: ThoughtKind.color(k, atm),
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        ThoughtKind.label(k),
+                                        style: TextStyle(
+                                          color: _selectedKind == k
+                                              ? ColorValue.starlight
+                                              : ColorValue.mist,
+                                          fontSize: 12,
+                                          fontWeight: _selectedKind == k
+                                              ? FontWeight.w600
+                                              : FontWeight.w400,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Поле ввода с живой настраиваемой подсветкой + кнопка отправки
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: CustomPaint(
+                            foregroundPainter: visual.inputAnimation == 'wave' &&
+                                    (_inputFocus.hasFocus || _pulseValue > 0.02)
+                                ? _AnimatedWaveBorderPainter(
+                                    phase: _wavePhase,
+                                    radius: 22,
+                                    color: activeKindColor,
+                                    strength: (0.45 + 0.55 * _pulseValue) *
+                                        visual.glowIntensity.clamp(0.3, 1.4),
+                                  )
+                                : null,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: visual.glassBg,
+                                borderRadius: BorderRadius.circular(22),
+                                border: Border.all(
+                                  color: cAlpha(
+                                    activeKindColor,
+                                    visual.inputAnimation == 'pulse'
+                                        ? (0.28 + 0.55 * _pulseValue)
+                                        : (_inputFocus.hasFocus ? 0.55 : 0.28),
+                                  ),
+                                  width: visual.inputAnimation == 'pulse'
+                                      ? (1.0 + 0.8 * _pulseValue)
+                                      : 1.0,
+                                ),
+                                boxShadow: visual.inputAnimation == 'pulse' &&
+                                        _pulseValue > 0.03 &&
+                                        visual.glowIntensity > 0.05
+                                    ? [
+                                        BoxShadow(
+                                          color: cAlpha(
+                                            activeKindColor,
+                                            0.32 *
+                                                _pulseValue *
+                                                visual.glowIntensity.clamp(0.0, 1.5),
+                                          ),
+                                          blurRadius: 12 + 12 * _pulseValue,
+                                          spreadRadius: 1.2 * _pulseValue,
+                                        ),
+                                      ]
+                                    : null,
+                              ),
+                              child: TextField(
+                                controller: _inputCtrl,
+                                focusNode: _inputFocus,
+                                minLines: 1,
+                                maxLines: 5,
+                                textCapitalization: TextCapitalization.sentences,
+                                style: TextStyle(
+                                  color: ColorValue.starlight,
+                                  fontSize: 14.8 * visual.textScale,
+                                  height: 1.42,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: _selectedKind == ThoughtKind.summary
+                                      ? 'Подведи спокойный итог дня…'
+                                      : (_selectedKind == ThoughtKind.info
+                                          ? 'Вставь ссылку, цитату или заметку…'
+                                          : 'Напиши мысль (можно с #тегом или [[темой]])…'),
+                                  hintStyle: const TextStyle(
+                                    color: ColorValue.mist,
+                                    fontSize: 13.8,
+                                  ),
+                                  contentPadding: const EdgeInsets.fromLTRB(16, 11, 14, 11),
+                                  border: InputBorder.none,
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      for (int i = 0; i < dayMoments.length; i++)
-                        _MomentTimelineBubble(
-                          entry: dayMoments[i],
-                          isLast: i == dayMoments.length - 1,
-                          atmosphere: atm,
-                          connectionCount: store.connectionScore(dayMoments[i]),
-                          onTapToken: widget.onOpenTokenSheet,
-                          onTapConnections: () =>
-                              widget.onShowConnectionsBreakdown(dayMoments[i]),
-                          onLongPressOrMenu: () => _showEntryActionsSheet(context, dayMoments[i]),
-                        ),
-                    ],
-                  ),
-          ),
-
-          // 3. Нижняя панель ввода с живым пояснением выбранного типа
-          Container(
-            padding: EdgeInsets.fromLTRB(
-              12,
-              8,
-              12,
-              keyboardOpen ? 10 : (MediaQuery.of(context).padding.bottom + 76),
-            ),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  cAlpha(ColorValue.abyss, 0.0),
-                  cAlpha(ColorValue.abyss, 0.94),
-                  ColorValue.abyss,
-                ],
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (_editingEntryId != null)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: cAlpha(atm.primary, 0.14),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.edit_outlined, size: 15, color: atm.primary),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Text(
-                            'Редактирование записи',
-                            style: TextStyle(color: ColorValue.starlight, fontSize: 12.5),
+                        const SizedBox(width: 9),
+                        Transform.scale(
+                          scale: 1.0 +
+                              (visual.inputAnimation == 'minimal'
+                                  ? 0.0
+                                  : (0.06 * _pulseValue + 0.12 * _sendBounce)),
+                          child: GestureDetector(
+                            onTap: _inputCtrl.text.trim().isEmpty ? null : _submitMessage,
+                            child: AnimatedContainer(
+                              duration: visual.scaledDuration(180),
+                              width: 45,
+                              height: 45,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: _inputCtrl.text.trim().isEmpty
+                                    ? visual.glassBg
+                                    : activeKindColor,
+                                border: Border.all(
+                                  color: _inputCtrl.text.trim().isEmpty
+                                      ? cAlpha(ColorValue.border, 0.5)
+                                      : Colors.transparent,
+                                ),
+                                boxShadow: _inputCtrl.text.trim().isEmpty ||
+                                        visual.glowIntensity <= 0.05
+                                    ? null
+                                    : [
+                                        BoxShadow(
+                                          color: cAlpha(
+                                            activeKindColor,
+                                            (0.42 + 0.25 * _pulseValue) *
+                                                visual.glowIntensity.clamp(0.0, 1.5),
+                                          ),
+                                          blurRadius: 14 + 8 * _sendBounce,
+                                          offset: const Offset(0, 3),
+                                        ),
+                                      ],
+                              ),
+                              child: Icon(
+                                _editingEntryId != null
+                                    ? Icons.check_rounded
+                                    : Icons.arrow_upward_rounded,
+                                size: 21,
+                                color: _inputCtrl.text.trim().isEmpty
+                                    ? ColorValue.dim
+                                    : visual.abyssBg,
+                              ),
+                            ),
                           ),
-                        ),
-                        GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _editingEntryId = null;
-                              _selectedKind = ThoughtKind.thought;
-                            });
-                            _inputCtrl.clear();
-                          },
-                          child: const Icon(Icons.close_rounded, size: 17, color: ColorValue.mist),
                         ),
                       ],
                     ),
-                  ),
-
-                // Автодополнение при наборе # или [[
-                if (autoCtx != null)
-                  Container(
-                    height: 34,
-                    margin: const EdgeInsets.only(bottom: 7),
-                    child: suggestions.isEmpty
-                        ? Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              autoCtx.mode == 'wiki'
-                                  ? '◆ Напиши название темы внутри [[...]] — создастся новый центр связей'
-                                  : '◎ Напиши слово после # — создастся тег-рубрика',
-                              style: TextStyle(
-                                color: autoCtx.mode == 'wiki' ? atm.primary : atm.secondary,
-                                fontSize: 11.8,
-                              ),
-                            ),
-                          )
-                        : ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: suggestions.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 6),
-                            itemBuilder: (_, idx) {
-                              final val = suggestions[idx];
-                              final isWiki = autoCtx.mode == 'wiki';
-                              final col = isWiki ? atm.primary : atm.secondary;
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(12),
-                                onTap: () => _applyAutocompleteSuggestion(autoCtx, val),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: cAlpha(col, 0.15),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: cAlpha(col, 0.45)),
-                                  ),
-                                  child: Text(
-                                    isWiki ? '◆ $val' : '#$val',
-                                    style: TextStyle(
-                                      color: col,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-
-                // Понятная однострочная подсказка текущего типа записи + кнопка «?»
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(color: activeKindColor, shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          '${ThoughtKind.label(_selectedKind)}: ${ThoughtKind.shortHint(_selectedKind)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: ColorValue.mist, fontSize: 11.6),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      GestureDetector(
-                        onTap: () => widget.onOpenGuide(chapter: 1),
-                        child: Text(
-                          'Отличия ?',
-                          style: TextStyle(
-                            color: atm.primary,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Кнопки быстрой вставки связей и выбора типа записи
-                SizedBox(
-                  height: 30,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      _SyntaxQuickButton(
-                        label: '+ [[тема]]',
-                        color: atm.primary,
-                        onTap: () => _insertSyntaxHelper('[[]]'),
-                      ),
-                      const SizedBox(width: 6),
-                      _SyntaxQuickButton(
-                        label: '+ #тег',
-                        color: atm.secondary,
-                        onTap: () => _insertSyntaxHelper('#'),
-                      ),
-                      const SizedBox(width: 10),
-                      for (final k in ThoughtKind.all)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: GestureDetector(
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              setState(() => _selectedKind = k);
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 160),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: _selectedKind == k
-                                    ? cAlpha(ThoughtKind.color(k, atm), 0.18)
-                                    : cAlpha(ColorValue.glass, 0.7),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: _selectedKind == k
-                                      ? cAlpha(ThoughtKind.color(k, atm), 0.65)
-                                      : cAlpha(ColorValue.border, 0.4),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    ThoughtKind.symbol(k),
-                                    style: TextStyle(
-                                      color: ThoughtKind.color(k, atm),
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    ThoughtKind.label(k),
-                                    style: TextStyle(
-                                      color: _selectedKind == k
-                                          ? ColorValue.starlight
-                                          : ColorValue.mist,
-                                      fontSize: 12,
-                                      fontWeight: _selectedKind == k
-                                          ? FontWeight.w600
-                                          : FontWeight.w400,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-
-                // Поле ввода и кнопка отправки
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: cAlpha(ColorValue.glass, 0.94),
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(
-                            color: cAlpha(
-                              activeKindColor,
-                              _inputFocus.hasFocus ? 0.55 : 0.28,
-                            ),
-                          ),
-                        ),
-                        child: TextField(
-                          controller: _inputCtrl,
-                          focusNode: _inputFocus,
-                          minLines: 1,
-                          maxLines: 5,
-                          textCapitalization: TextCapitalization.sentences,
-                          style: const TextStyle(
-                            color: ColorValue.starlight,
-                            fontSize: 14.8,
-                            height: 1.42,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: _selectedKind == ThoughtKind.summary
-                                ? 'Подведи спокойный итог дня…'
-                                : (_selectedKind == ThoughtKind.info
-                                    ? 'Вставь ссылку, цитату или заметку…'
-                                    : 'Напиши мысль (можно с #тегом или [[темой]])…'),
-                            hintStyle: const TextStyle(
-                              color: ColorValue.mist,
-                              fontSize: 13.8,
-                            ),
-                            contentPadding: const EdgeInsets.fromLTRB(16, 11, 14, 11),
-                            border: InputBorder.none,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    GestureDetector(
-                      onTap: _inputCtrl.text.trim().isEmpty ? null : _submitMessage,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        width: 45,
-                        height: 45,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _inputCtrl.text.trim().isEmpty
-                              ? ColorValue.glass
-                              : activeKindColor,
-                          border: Border.all(
-                            color: _inputCtrl.text.trim().isEmpty
-                                ? cAlpha(ColorValue.border, 0.5)
-                                : Colors.transparent,
-                          ),
-                          boxShadow: _inputCtrl.text.trim().isEmpty
-                              ? null
-                              : [
-                                  BoxShadow(
-                                    color: cAlpha(activeKindColor, 0.45),
-                                    blurRadius: 14,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
-                        ),
-                        child: Icon(
-                          _editingEntryId != null
-                              ? Icons.check_rounded
-                              : Icons.arrow_upward_rounded,
-                          size: 21,
-                          color: _inputCtrl.text.trim().isEmpty
-                              ? ColorValue.dim
-                              : ColorValue.abyss,
-                        ),
-                      ),
-                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+
+              // Слой звёздных искр поверх панели ввода (не перехватывает касания)
+              if (_sparks.isNotEmpty)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: -90,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: _TypingSparksPainter(
+                        sparks: _sparks,
+                        glowIntensity: visual.glowIntensity,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -4826,84 +5355,119 @@ class _OrbitalDaysStrip extends StatelessWidget {
   }
 }
 
+class _AnimatedEntryEntrance extends StatelessWidget {
+  final bool animate;
+  final Duration duration;
+  final Widget child;
+
+  const _AnimatedEntryEntrance({
+    super.key,
+    required this.animate,
+    required this.duration,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!animate) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      builder: (context, t, w) {
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, (1.0 - t) * 14.0),
+            child: Transform.scale(
+              scale: 0.96 + 0.04 * t,
+              child: w,
+            ),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
 class _EmptyDayInvitation extends StatelessWidget {
   final bool isToday;
   final CosmicAtmosphere atmosphere;
   final VoidCallback onQuickSummary;
-  final VoidCallback onOpenGuide;
 
   const _EmptyDayInvitation({
     required this.isToday,
     required this.atmosphere,
     required this.onQuickSummary,
-    required this.onOpenGuide,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: cAlpha(atmosphere.primary, 0.1),
-                border: Border.all(color: cAlpha(atmosphere.primary, 0.3)),
-              ),
-              child: Icon(Icons.auto_awesome_outlined, color: atmosphere.primary, size: 24),
+    final summaryColor = ThoughtKind.color(ThoughtKind.summary, atmosphere);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxHeight < 220;
+        return Center(
+          child: SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
+            padding: EdgeInsets.symmetric(
+              horizontal: 28,
+              vertical: compact ? 8 : 16,
             ),
-            const SizedBox(height: 16),
-            Text(
-              isToday ? 'Чистый лист на сегодня' : 'В этот день записей не было',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: ColorValue.starlight,
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 7),
-            const Text(
-              'Напиши любую мысль внизу. Чтобы соединять мысли по темам, используй [[Двойные скобки]] или #теги.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: ColorValue.mist, fontSize: 13.3, height: 1.48),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                TextButton.icon(
-                  onPressed: onQuickSummary,
-                  style: TextButton.styleFrom(
-                    foregroundColor: ColorValue.aurora,
-                    backgroundColor: cAlpha(ColorValue.aurora, 0.1),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                if (!compact) ...[
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: cAlpha(atmosphere.primary, 0.1),
+                      border: Border.all(color: cAlpha(atmosphere.primary, 0.3)),
+                    ),
+                    child: Icon(Icons.auto_awesome_outlined, color: atmosphere.primary, size: 24),
                   ),
-                  icon: const Icon(Icons.nights_stay_outlined, size: 16),
-                  label: const Text('Написать итог дня', style: TextStyle(fontSize: 12.8)),
-                ),
-                TextButton.icon(
-                  onPressed: onOpenGuide,
-                  style: TextButton.styleFrom(
-                    foregroundColor: atmosphere.primary,
-                    backgroundColor: cAlpha(atmosphere.primary, 0.1),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  const SizedBox(height: 16),
+                ],
+                Text(
+                  isToday ? 'Чистый лист на сегодня' : 'В этот день записей не было',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: ColorValue.starlight,
+                    fontSize: compact ? 15.5 : 17,
+                    fontWeight: FontWeight.w600,
                   ),
-                  icon: const Icon(Icons.menu_book_rounded, size: 16),
-                  label: const Text('Как это работает?', style: TextStyle(fontSize: 12.8)),
                 ),
+                SizedBox(height: compact ? 4 : 7),
+                Text(
+                  'Напиши любую мысль внизу. Чтобы соединять мысли по темам, используй [[Двойные скобки]] или #теги.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: ColorValue.mist,
+                    fontSize: compact ? 12.2 : 13.3,
+                    height: 1.44,
+                  ),
+                ),
+                if (!compact) ...[
+                  const SizedBox(height: 16),
+                  TextButton.icon(
+                    onPressed: onQuickSummary,
+                    style: TextButton.styleFrom(
+                      foregroundColor: summaryColor,
+                      backgroundColor: cAlpha(summaryColor, 0.1),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    icon: const Icon(Icons.nights_stay_outlined, size: 16),
+                    label: const Text('Написать итог дня', style: TextStyle(fontSize: 12.8)),
+                  ),
+                ],
               ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -4927,6 +5491,8 @@ class _DaySummaryCapsule extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final visual = DiaryStore.instance.visualConfig;
+    final sumColor = ThoughtKind.color(ThoughtKind.summary, atmosphere);
     return GestureDetector(
       onLongPress: onAction,
       child: Container(
@@ -4936,12 +5502,12 @@ class _DaySummaryCapsule extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              cAlpha(ColorValue.aurora, 0.13),
+              cAlpha(sumColor, 0.13),
               cAlpha(atmosphere.primary, 0.06),
             ],
           ),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: cAlpha(ColorValue.aurora, 0.42)),
+          borderRadius: BorderRadius.circular(visual.cardRadius + 1),
+          border: Border.all(color: cAlpha(sumColor, 0.42)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -5029,6 +5595,7 @@ class _MomentTimelineBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = ThoughtKind.color(entry.kind, atmosphere);
+    final visual = DiaryStore.instance.visualConfig;
 
     return IntrinsicHeight(
       child: Row(
@@ -5056,7 +5623,11 @@ class _MomentTimelineBubble extends StatelessWidget {
                     color: accent,
                     shape: BoxShape.circle,
                     boxShadow: [
-                      BoxShadow(color: cAlpha(accent, 0.55), blurRadius: 7),
+                      if (visual.glowIntensity > 0.05)
+                        BoxShadow(
+                          color: cAlpha(accent, 0.55 * visual.glowIntensity.clamp(0.0, 1.4)),
+                          blurRadius: 7 * visual.glowIntensity.clamp(0.3, 1.5),
+                        ),
                     ],
                   ),
                 ),
@@ -5080,12 +5651,12 @@ class _MomentTimelineBubble extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(15, 12, 13, 12),
                   decoration: BoxDecoration(
-                    color: cAlpha(ColorValue.glass, 0.88),
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(6),
-                      topRight: Radius.circular(19),
-                      bottomLeft: Radius.circular(19),
-                      bottomRight: Radius.circular(19),
+                    color: cAlpha(visual.glassBg, 0.90),
+                    borderRadius: BorderRadius.only(
+                      topLeft: const Radius.circular(6),
+                      topRight: Radius.circular(visual.cardRadius),
+                      bottomLeft: Radius.circular(visual.cardRadius),
+                      bottomRight: Radius.circular(visual.cardRadius),
                     ),
                     border: Border.all(
                       color: entry.isPinned
@@ -5234,9 +5805,9 @@ class RichThoughtText extends StatelessWidget {
 
     return RichText(
       text: TextSpan(
-        style: const TextStyle(
+        style: TextStyle(
           color: ColorValue.starlight,
-          fontSize: 14.8,
+          fontSize: 14.8 * DiaryStore.instance.visualConfig.textScale,
           height: 1.50,
         ),
         children: spans,
@@ -5283,7 +5854,6 @@ class NeuralGraphView extends StatefulWidget {
   final VoidCallback onConsumedFocus;
   final ValueChanged<String> onOpenEntryDay;
   final ValueChanged<ThoughtEntry> onShowLinkSheet;
-  final VoidCallback onOpenGuide;
 
   const NeuralGraphView({
     super.key,
@@ -5291,7 +5861,6 @@ class NeuralGraphView extends StatefulWidget {
     required this.onConsumedFocus,
     required this.onOpenEntryDay,
     required this.onShowLinkSheet,
-    required this.onOpenGuide,
   });
 
   @override
@@ -5671,16 +6240,6 @@ class _NeuralGraphViewState extends State<NeuralGraphView>
                           accent: ColorValue.softText,
                           onTap: _resetCamera,
                         ),
-                        const SizedBox(width: 7),
-
-                        // Кнопка Гайда по Графу
-                        _GraphTopHudButton(
-                          icon: Icons.help_outline_rounded,
-                          label: '?',
-                          active: false,
-                          accent: atm.primary,
-                          onTap: widget.onOpenGuide,
-                        ),
                       ],
                     ),
                   ),
@@ -5979,6 +6538,9 @@ class _ObsidianGraphStudioPanel extends StatelessWidget {
               const Expanded(
                 child: Text(
                   'Настройка графа',
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: ColorValue.starlight,
                     fontSize: 15,
@@ -6817,15 +7379,18 @@ class _ConstellationPainter extends CustomPainter {
       visibleScreenNodes.add((n, pos, r));
 
       // Свечение вокруг звезды
-      final haloRadius = r * (isSelected ? 3.3 : 2.15);
-      final haloPaint = Paint()
-        ..shader = RadialGradient(
-          colors: [
-            cAlpha(n.color, (isSelected ? 0.52 : 0.25) * opacityFactor),
-            Colors.transparent,
-          ],
-        ).createShader(Rect.fromCircle(center: pos, radius: haloRadius));
-      canvas.drawCircle(pos, haloRadius, haloPaint);
+      final glowMult = DiaryStore.instance.visualConfig.glowIntensity.clamp(0.0, 1.8);
+      if (glowMult > 0.03) {
+        final haloRadius = r * (isSelected ? 3.3 : 2.15) * (0.7 + 0.3 * glowMult);
+        final haloPaint = Paint()
+          ..shader = RadialGradient(
+            colors: [
+              cAlpha(n.color, ((isSelected ? 0.52 : 0.25) * opacityFactor * glowMult).clamp(0.0, 0.85)),
+              Colors.transparent,
+            ],
+          ).createShader(Rect.fromCircle(center: pos, radius: haloRadius));
+        canvas.drawCircle(pos, haloRadius, haloPaint);
+      }
 
       if (n.type == GraphNodeType.wiki) {
         final path = Path()
@@ -6981,7 +7546,6 @@ class MemoryArchiveView extends StatefulWidget {
   final ValueChanged<String> onOpenDayInStream;
   final void Function(InlineTokenType type, String value) onOpenTokenSheet;
   final ValueChanged<ThoughtEntry> onShowConnectionsBreakdown;
-  final VoidCallback onOpenGuide;
 
   const MemoryArchiveView({
     super.key,
@@ -6991,7 +7555,6 @@ class MemoryArchiveView extends StatefulWidget {
     required this.onOpenDayInStream,
     required this.onOpenTokenSheet,
     required this.onShowConnectionsBreakdown,
-    required this.onOpenGuide,
   });
 
   @override
@@ -7038,13 +7601,13 @@ class _MemoryArchiveViewState extends State<MemoryArchiveView> {
   String _sortLabel() {
     switch (_sortMode) {
       case 'connections':
-        return 'По связям';
+        return 'Связи';
       case 'deep':
-        return 'Подробные';
+        return 'Длина';
       case 'oldest':
         return 'Старые';
       default:
-        return 'Сначала новые';
+        return 'Новые';
     }
   }
 
@@ -7216,6 +7779,9 @@ class _MemoryArchiveViewState extends State<MemoryArchiveView> {
                     const Expanded(
                       child: Text(
                         'Память',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: ColorValue.starlight,
                           fontSize: 23,
@@ -7224,15 +7790,18 @@ class _MemoryArchiveViewState extends State<MemoryArchiveView> {
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     GestureDetector(
                       onTap: () {
-                        HapticFeedback.selectionClick();
+                        store.triggerHaptic();
                         setState(() => _showPulseMatrix = !_showPulseMatrix);
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: _showPulseMatrix ? cAlpha(atm.primary, 0.14) : ColorValue.glass,
+                          color: _showPulseMatrix
+                              ? cAlpha(atm.primary, 0.14)
+                              : store.visualConfig.glassBg,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: _showPulseMatrix
@@ -7250,7 +7819,9 @@ class _MemoryArchiveViewState extends State<MemoryArchiveView> {
                             ),
                             const SizedBox(width: 5),
                             const Text(
-                              'Активность',
+                              'Ритм',
+                              maxLines: 1,
+                              softWrap: false,
                               style: TextStyle(color: ColorValue.softText, fontSize: 12),
                             ),
                           ],
@@ -7263,7 +7834,7 @@ class _MemoryArchiveViewState extends State<MemoryArchiveView> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: ColorValue.glass,
+                          color: store.visualConfig.glassBg,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: cAlpha(ColorValue.border, 0.55)),
                         ),
@@ -7271,9 +7842,11 @@ class _MemoryArchiveViewState extends State<MemoryArchiveView> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.sort_rounded, size: 15, color: atm.primary),
-                            const SizedBox(width: 5),
+                            const SizedBox(width: 4),
                             Text(
                               _sortLabel(),
+                              maxLines: 1,
+                              softWrap: false,
                               style: const TextStyle(
                                 color: ColorValue.starlight,
                                 fontSize: 12,
@@ -7283,19 +7856,6 @@ class _MemoryArchiveViewState extends State<MemoryArchiveView> {
                             const Icon(Icons.arrow_drop_down_rounded, size: 16, color: ColorValue.mist),
                           ],
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    GestureDetector(
-                      onTap: widget.onOpenGuide,
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: ColorValue.glass,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: cAlpha(ColorValue.border, 0.55)),
-                        ),
-                        child: Icon(Icons.help_outline_rounded, size: 16, color: atm.primary),
                       ),
                     ),
                   ],
@@ -7677,18 +8237,19 @@ class _ArchiveEntryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = ThoughtKind.color(entry.kind, atmosphere);
+    final visual = DiaryStore.instance.visualConfig;
 
     return InkWell(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(visual.cardRadius),
       onTap: onOpenDay,
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: cAlpha(ColorValue.glass, 0.88),
-          borderRadius: BorderRadius.circular(18),
+          color: cAlpha(visual.glassBg, 0.90),
+          borderRadius: BorderRadius.circular(visual.cardRadius),
           border: Border.all(
             color: entry.kind == ThoughtKind.summary
-                ? cAlpha(ColorValue.aurora, 0.42)
+                ? cAlpha(ThoughtKind.color(ThoughtKind.summary, atmosphere), 0.42)
                 : cAlpha(ColorValue.border, 0.5),
           ),
         ),
